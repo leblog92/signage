@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Médiathèque de Rueil-Malmaison — Affichage dynamique</title>
+<link href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: #1a1a1a;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Muli', 'Roboto', sans-serif;
+  }
+
+  /* ── ÉCRAN PORTRAIT 9:16 ── */
+  #screen {
+    width: 480px;
+    height: 854px;
+    background: #f0f0f0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* ── EN-TÊTE FIXE ── */
+  .header {
+    background: #fff;
+    flex-shrink: 0;
+  }
+  .header-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 20px 10px;
+  }
+  .logo-mark {
+    width: 52px; height: 52px; flex-shrink: 0;
+  }
+  .header-name {
+    color: #0081b2;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: 0.01em;
+  }
+  .header-bottom {
+    background: #0081b2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 20px;
+  }
+  .header-date {
+    color: rgba(255,255,255,0.85);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  .header-clock {
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── BANDE HORAIRE PERMANENTE ── */
+  .horaires-band {
+    background: #006898;
+    padding: 9px 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .horaires-band svg { width: 14px; height: 14px; opacity: 0.8; flex-shrink: 0; }
+  .horaires-text { color: #fff; font-size: 12px; font-weight: 400; }
+  .ht-bold { font-weight: 700; }
+  .ht-sep { opacity: 0.5; margin: 0 6px; }
+
+  /* ── ZONE TOURNANTE ── */
+  .slide-zone { flex: 1; position: relative; overflow: hidden; }
+
+  .slide {
+    position: absolute; inset: 0;
+    padding: 18px 18px 14px;
+    display: flex; flex-direction: column;
+    opacity: 0;
+    transition: opacity 0.7s ease;
+  }
+  .slide.active { opacity: 1; }
+
+  .slide-tag {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #0081b2;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .slide-tag::before {
+    content: '';
+    display: block;
+    width: 18px; height: 2.5px;
+    background: #0081b2;
+    border-radius: 2px;
+  }
+  .slide-tag.red { color: #c72c48; }
+  .slide-tag.red::before { background: #c72c48; }
+
+  .slide-title {
+    font-size: 26px;
+    font-weight: 800;
+    color: #1a1a1a;
+    line-height: 1.15;
+    margin-bottom: 14px;
+  }
+  .slide-title.red { color: #c72c48; font-size: 22px; }
+
+  /* ── CARDS ÉVÉNEMENTS ── */
+  .event-card {
+    background: #fff;
+    border-radius: 11px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    border-left: 3.5px solid #0081b2;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .event-thumb {
+    width: 52px; height: 52px;
+    border-radius: 8px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: #e5f3f9;
+  }
+  .event-thumb-placeholder {
+    width: 52px; height: 52px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #e5f3f9 0%, #b8dff0 100%);
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .event-body { flex: 1; min-width: 0; }
+  .event-date {
+    font-size: 10px;
+    color: #0081b2;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 4px;
+  }
+  .event-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1a1a1a;
+    line-height: 1.3;
+    margin-bottom: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .event-meta {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .event-chip {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: #e5f3f9;
+    color: #0069a0;
+    font-weight: 600;
+  }
+  .event-chip.green { background: #e6f4ec; color: #1a7a3f; }
+  .event-chip.gray { background: #f0f0f0; color: #555; }
+
+  /* ── HORAIRES SEMAINE ── */
+  .horaire-wrap {
+    background: #fff;
+    border-radius: 11px;
+    padding: 6px 14px;
+    flex: 1;
+  }
+  .horaire-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 0;
+    border-bottom: 0.5px solid rgba(0,129,178,0.1);
+  }
+  .horaire-row:last-child { border-bottom: none; }
+  .h-day { font-size: 13px; font-weight: 600; color: #1a1a1a; }
+  .h-time { font-size: 12.5px; color: #0081b2; font-weight: 700; }
+  .h-closed { color: #c72c48; font-size: 12px; font-weight: 600; }
+  .today-row .h-day { color: #0081b2; font-weight: 800; }
+  .today-badge {
+    background: #0081b2; color: #fff;
+    border-radius: 5px; padding: 3px 10px;
+    font-size: 11px; font-weight: 700;
+  }
+
+  /* ── ALERTE FERMETURE ── */
+  .alert-box {
+    background: #fff0f2;
+    border: 2px solid #c72c48;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .alert-label {
+    font-size: 10px; font-weight: 800;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: #c72c48; margin-bottom: 8px;
+  }
+  .alert-body { font-size: 14px; color: #1a1a1a; line-height: 1.55; }
+  .alert-body strong { color: #c72c48; font-weight: 700; }
+  .alert-note {
+    background: #fff; border-radius: 10px;
+    padding: 12px 14px; margin-top: 10px;
+    font-size: 12px; color: #555; line-height: 1.5;
+  }
+  .alert-note strong { color: #0081b2; font-weight: 700; }
+
+  /* ── RÈGLES ── */
+  .rule-item {
+    background: #fff; border-radius: 11px;
+    padding: 12px 14px; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .rule-icon {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: #e5f3f9;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .rule-icon svg { width: 18px; height: 18px; }
+  .rule-text { font-size: 13px; color: #1a1a1a; line-height: 1.4; }
+  .rule-text strong { font-weight: 700; color: #0081b2; }
+
+  /* ── SERVICE ── */
+  .service-main {
+    background: #0081b2; border-radius: 14px;
+    padding: 20px 18px; color: #fff;
+    flex: 1; display: flex; flex-direction: column;
+    justify-content: center; margin-bottom: 10px;
+  }
+  .service-icon-wrap {
+    width: 48px; height: 48px;
+    background: rgba(255,255,255,0.18); border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 14px;
+  }
+  .service-icon-wrap svg { width: 24px; height: 24px; }
+  .service-name { font-size: 22px; font-weight: 800; line-height: 1.2; margin-bottom: 8px; }
+  .service-desc { font-size: 13px; opacity: 0.85; line-height: 1.6; font-weight: 300; }
+  .service-sub {
+    background: #fff; border-radius: 11px;
+    padding: 12px 14px; display: flex; align-items: center; gap: 12px;
+  }
+  .service-sub-icon {
+    width: 32px; height: 32px; border-radius: 9px;
+    background: #e5f3f9;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .service-sub-icon svg { width: 16px; height: 16px; }
+  .service-sub-text { font-size: 12px; color: #1a1a1a; }
+  .service-sub-text strong { color: #0081b2; font-weight: 700; }
+
+  /* ── LOADING ── */
+  .loading-slide {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 12px;
+    background: #f0f0f0;
+  }
+  .loading-dot-wrap { display: flex; gap: 6px; }
+  .loading-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: #0081b2;
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  .loading-dot:nth-child(2) { animation-delay: 0.2s; }
+  .loading-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes pulse { 0%,100%{opacity:0.3;transform:scale(0.85)} 50%{opacity:1;transform:scale(1)} }
+  .loading-text { font-size: 12px; color: #888; font-weight: 400; }
+
+  /* ── FOOTER ── */
+  .footer-band {
+    background: #0081b2;
+    padding: 9px 20px;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-shrink: 0; position: relative; overflow: hidden;
+  }
+  .dot-nav { display: flex; gap: 6px; align-items: center; }
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: rgba(255,255,255,0.3);
+    transition: all 0.35s;
+  }
+  .dot.active { background: #fff; width: 18px; border-radius: 3px; }
+  .footer-label { font-size: 10px; color: rgba(255,255,255,0.55); font-weight: 300; letter-spacing: 0.06em; }
+
+  @keyframes progbar { from { width: 0% } to { width: 100% } }
+  .progress-bar {
+    position: absolute; bottom: 0; left: 0; height: 3px;
+    background: rgba(255,255,255,0.4);
+  }
+
+  /* ── ADMIN PANEL (caché en prod, accessible via ?admin) ── */
+  #admin-panel {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  #admin-panel.open { display: flex; }
+  .admin-box {
+    background: #fff; border-radius: 14px;
+    width: 500px; max-height: 80vh; overflow-y: auto;
+    padding: 24px;
+  }
+  .admin-title {
+    font-size: 16px; font-weight: 800; color: #0081b2;
+    margin-bottom: 20px; border-bottom: 2px solid #e5f3f9; padding-bottom: 12px;
+  }
+  .admin-section { margin-bottom: 20px; }
+  .admin-section-title { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #888; margin-bottom: 10px; }
+  .admin-field { margin-bottom: 10px; }
+  .admin-field label { display: block; font-size: 12px; font-weight: 600; color: #333; margin-bottom: 4px; }
+  .admin-field input, .admin-field textarea, .admin-field select {
+    width: 100%; border: 1px solid #ddd; border-radius: 7px;
+    padding: 8px 10px; font-size: 13px; font-family: 'Muli', sans-serif;
+    outline: none;
+  }
+  .admin-field input:focus, .admin-field textarea:focus { border-color: #0081b2; }
+  .admin-toggle { display: flex; align-items: center; gap: 10px; }
+  .admin-toggle input[type=checkbox] { width: 18px; height: 18px; accent-color: #c72c48; }
+  .admin-toggle label { font-size: 13px; font-weight: 600; color: #333; }
+  .admin-btn {
+    background: #0081b2; color: #fff; border: none;
+    border-radius: 8px; padding: 10px 20px; font-size: 13px;
+    font-weight: 700; cursor: pointer; font-family: 'Muli', sans-serif;
+    margin-right: 8px;
+  }
+  .admin-btn.danger { background: #c72c48; }
+  .admin-btn.secondary { background: #f0f0f0; color: #333; }
+  #admin-key-hint { font-size: 11px; color: rgba(255,255,255,0.5); text-align: center; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<!-- ══ PANNEAU ADMIN ══ -->
+<div id="admin-panel">
+  <div class="admin-box">
+    <div class="admin-title">Administration — Affichage médiathèque</div>
+
+    <div class="admin-section">
+      <div class="admin-section-title">Flux OAI-PMH</div>
+      <div class="admin-field">
+        <label>URL du flux agenda</label>
+        <input type="text" id="cfg-oai-url" value="https://www.mediatheque-rueilmalmaison.fr/in/rest/oai?verb=ListRecords&set=event&metadataPrefix=inmedia">
+      </div>
+      <div class="admin-field">
+        <label>Rafraîchissement (minutes)</label>
+        <input type="number" id="cfg-refresh" value="30" min="5" max="120">
+      </div>
+    </div>
+
+    <div class="admin-section">
+      <div class="admin-section-title">Fermeture exceptionnelle</div>
+      <div class="admin-toggle">
+        <input type="checkbox" id="cfg-fermeture-active">
+        <label for="cfg-fermeture-active">Activer la slide fermeture exceptionnelle</label>
+      </div>
+      <div class="admin-field" style="margin-top:10px;">
+        <label>Texte de la fermeture</label>
+        <textarea id="cfg-fermeture-text" rows="3" placeholder="Ex : La médiathèque sera fermée le vendredi 16 mai (pont de l'Ascension). Réouverture le samedi 17 mai à 10h."></textarea>
+      </div>
+    </div>
+
+    <div class="admin-section">
+      <div class="admin-section-title">Service mis en avant</div>
+      <div class="admin-field">
+        <label>Service affiché</label>
+        <select id="cfg-service">
+          <option value="autoemprunt">Bornes auto-emprunt</option>
+          <option value="wifi">Wi-Fi gratuit</option>
+          <option value="impression">Impression</option>
+          <option value="numerique">Atelier numérique</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="admin-section">
+      <div class="admin-section-title">Durées d'affichage (secondes)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="admin-field"><label>Agenda</label><input type="number" id="cfg-dur-agenda" value="9" min="4" max="30"></div>
+        <div class="admin-field"><label>Horaires</label><input type="number" id="cfg-dur-horaires" value="7" min="4" max="30"></div>
+        <div class="admin-field"><label>Fermeture</label><input type="number" id="cfg-dur-fermeture" value="8" min="4" max="30"></div>
+        <div class="admin-field"><label>Règles</label><input type="number" id="cfg-dur-regles" value="6" min="4" max="30"></div>
+        <div class="admin-field"><label>Service</label><input type="number" id="cfg-dur-service" value="7" min="4" max="30"></div>
+      </div>
+    </div>
+
+    <div style="margin-top:4px;">
+      <button class="admin-btn" onclick="saveAdmin()">Enregistrer</button>
+      <button class="admin-btn secondary" onclick="closeAdmin()">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ÉCRAN ══ -->
+<div id="screen">
+
+  <!-- EN-TÊTE -->
+  <div class="header">
+    <div class="header-top">
+      <!-- Logo SVG bibliothèque -->
+      <!--<svg class="logo-mark" viewBox="0 0 52 52" xmlns="http://www.w3.org/2000/svg">
+        <rect width="52" height="52" rx="6" fill="none"/>
+        <rect x="6" y="13" width="9" height="23" rx="2" fill="#fff" opacity="0.95"/>
+        <rect x="7.5" y="13" width="1.8" height="23" rx="0.8" fill="rgba(0,80,120,0.4)"/>
+        <rect x="17" y="9" width="9.5" height="27" rx="2" fill="#fff" opacity="0.85"/>
+        <rect x="18.5" y="9" width="1.8" height="27" rx="0.8" fill="rgba(0,80,120,0.35)"/>
+        <rect x="28.5" y="16" width="8" height="20" rx="2" fill="#fff" opacity="0.72"/>
+        <rect x="30" y="16" width="1.6" height="20" rx="0.8" fill="rgba(0,80,120,0.3)"/>
+        <g transform="rotate(-7 46 36)">
+          <rect x="38" y="18" width="7" height="18" rx="2" fill="#fff" opacity="0.58"/>
+        </g>
+        <line x1="5" y1="38" x2="50" y2="38" stroke="#fff" stroke-width="1.5" stroke-opacity="0.35"/>
+      </svg>-->
+	  <img width="100%" src="logo.png"/>
+      <!-- <div class="header-name">Médiathèque et bibliothèques<br>de Rueil-Malmaison</div> -->
+    </div>
+    <div class="header-bottom">
+      <span class="header-date" id="live-date">—</span>
+      <span class="header-clock" id="live-clock">—</span>
+    </div>
+  </div>
+
+  <!-- BANDE HORAIRE -->
+  <div class="horaires-band">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5">
+      <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+    </svg>
+    <span class="horaires-text" id="band-horaires">Chargement des horaires…</span>
+  </div>
+
+  <!-- ZONE TOURNANTE -->
+  <div class="slide-zone" id="slide-zone">
+    <div class="loading-slide" id="loading-slide">
+      <div class="loading-dot-wrap">
+        <div class="loading-dot"></div>
+        <div class="loading-dot"></div>
+        <div class="loading-dot"></div>
+      </div>
+      <div class="loading-text">Chargement de l'agenda…</div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer-band">
+    <div class="dot-nav" id="dot-nav"></div>
+    <div class="footer-label">mediatheque-rueilmalmaison.fr</div>
+    <div class="progress-bar" id="progress-bar"></div>
+  </div>
+
+</div>
+
+<!-- <div id="admin-key-hint">Appuyer sur <kbd style="background:rgba(255,255,255,0.15);padding:1px 5px;border-radius:3px;color:#fff;">A</kbd> pour l'administration</div> -->
+
+<script>
+// ══════════════════════════════════════════
+//  CONFIG (modifiable via panneau admin)
+// ══════════════════════════════════════════
+let CFG = {
+  oaiUrl: 'https://www.mediatheque-rueilmalmaison.fr/in/rest/oai?verb=ListRecords&set=event&metadataPrefix=inmedia',
+  refreshMin: 30,
+  fermetureActive: false,
+  fermetureText: '',
+  service: 'autoemprunt',
+  durations: { agenda: 9000, horaires: 7000, fermeture: 8000, regles: 6000, service: 7000 }
+};
+
+// Charge config sauvegardée
+try { const s = localStorage.getItem('mediatheque-signage-cfg'); if (s) CFG = JSON.parse(s); } catch(e){}
+
+// ══════════════════════════════════════════
+//  HORAIRES (statiques — à adapter si OAI fournit cette donnée)
+// ══════════════════════════════════════════
+const HORAIRES = [
+  { day: 1, label: 'Lundi',    open: false },
+  { day: 2, label: 'Mardi',    open: true, h: '10h – 19h' },
+  { day: 3, label: 'Mercredi', open: true, h: '10h – 18h' },
+  { day: 4, label: 'Jeudi',    open: true, h: '10h – 19h' },
+  { day: 5, label: 'Vendredi', open: true, h: '10h – 19h' },
+  { day: 6, label: 'Samedi',   open: true, h: '10h – 18h' },
+  { day: 0, label: 'Dimanche', open: false },
+];
+
+// ══════════════════════════════════════════
+//  HORLOGE & DATE
+// ══════════════════════════════════════════
+const JOURS = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+const MOIS  = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+
+function pad(n){ return String(n).padStart(2,'0'); }
+
+function updateClock() {
+  const now = new Date();
+  document.getElementById('live-date').textContent =
+    JOURS[now.getDay()] + ' ' + now.getDate() + ' ' + MOIS[now.getMonth()] + ' ' + now.getFullYear();
+  document.getElementById('live-clock').textContent = pad(now.getHours()) + ':' + pad(now.getMinutes());
+
+  // Bande horaire
+  const todayH = HORAIRES.find(h => h.day === now.getDay());
+  const tomorrowH = HORAIRES.find(h => h.day === (now.getDay() + 1) % 7);
+  const todayStr  = todayH  ? (todayH.open  ? `<span class="ht-bold">${todayH.h}</span>`  : '<span style="color:rgba(255,180,180,0.9);font-weight:700;">Fermé</span>') : '—';
+  const tomorrowStr = tomorrowH ? (tomorrowH.open ? `<span class="ht-bold">${tomorrowH.h}</span>` : '<span style="opacity:0.7">Fermé</span>') : '—';
+  document.getElementById('band-horaires').innerHTML =
+    `Aujourd'hui&nbsp;: ${todayStr}<span class="ht-sep">·</span>Demain&nbsp;: ${tomorrowStr}`;
+}
+
+// ══════════════════════════════════════════
+//  PARSEUR OAI-PMH
+// ══════════════════════════════════════════
+function parseDate(s) {
+  // format DD/MM/YYYY
+  if (!s) return null;
+  const p = s.split('/');
+  if (p.length === 3) return new Date(+p[2], +p[1]-1, +p[0]);
+  return null;
+}
+
+function prop(doc, name) {
+  const els = doc.querySelectorAll(`property[name="${name}"]`);
+  if (!els.length) return '';
+  return els[els.length-1].textContent.trim();
+}
+
+function legendProp(doc, name, lang='fr') {
+  const els = doc.querySelectorAll(`legendProperty[name="${name}"] text[lang="${lang}"]`);
+  if (!els.length) return '';
+  return els[els.length-1].textContent.trim();
+}
+
+function parseOAI(xmlText) {
+  const parser = new DOMParser();
+  const xml = parser.parseFromString(xmlText, 'text/xml');
+  const records = xml.querySelectorAll('record');
+  const events = [];
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  records.forEach(rec => {
+    const meta = rec.querySelector('doc');
+    if (!meta) return;
+
+    const start = parseDate(prop(meta, 'start'));
+    const end   = parseDate(prop(meta, 'end'));
+    if (!start && !end) return;
+
+    // Filtrer les événements passés
+    const refDate = end || start;
+    if (refDate < today) return;
+
+    events.push({
+      id:           prop(meta, 'id'),
+      title:        legendProp(meta, 'title') || prop(meta, 'titleExport'),
+      dateFormatted:legendProp(meta, 'dateFormatted') || prop(meta, 'dateExport'),
+      shortDesc:    prop(meta, 'shortDescription'),
+      categorie:    prop(meta, 'categorie'),
+      library:      prop(meta, 'libraryRelation'),
+      espace:       prop(meta, 'espace'),
+      type_public:  prop(meta, 'type_public'),
+      sousType:     prop(meta, 'sousType_Public'),
+      reservation:  prop(meta, 'hideReservationFeature'),
+      thumbnail:    prop(meta, 'thumbnail'),
+      startDate:    start,
+      endDate:      end,
+      startHour:    prop(meta, 'startHour'),
+    });
+  });
+
+  // Trier par date de début croissante
+  events.sort((a,b) => (a.startDate||a.endDate) - (b.startDate||b.endDate));
+  return events;
+}
+
+// ══════════════════════════════════════════
+//  HELPERS UI
+// ══════════════════════════════════════════
+function publicLabel(type, sous) {
+  const map = {
+    'tout_public': 'Tout public',
+    'adultes': 'Adultes',
+    'jeune_public': 'Jeune public',
+  };
+  const base = map[type] || type;
+  return sous ? base + ' · ' + sous : base;
+}
+
+function categorieColor(cat) {
+  const c = (cat||'').toLowerCase();
+  if (c.includes('expo')) return '#e5f3f9';
+  if (c.includes('conf') || c.includes('dédicace')) return '#e8f0ff';
+  if (c.includes('atelier')) return '#e6f4ec';
+  if (c.includes('conte') || c.includes('lecture')) return '#fff3e5';
+  if (c.includes('théâtre') || c.includes('concert')) return '#f5e8ff';
+  return '#f0f0f0';
+}
+
+function categorieTextColor(cat) {
+  const c = (cat||'').toLowerCase();
+  if (c.includes('expo')) return '#0069a0';
+  if (c.includes('conf') || c.includes('dédicace')) return '#3040a0';
+  if (c.includes('atelier')) return '#1a7a3f';
+  if (c.includes('conte') || c.includes('lecture')) return '#7a4010';
+  if (c.includes('théâtre') || c.includes('concert')) return '#6030a0';
+  return '#444';
+}
+
+function iconForCategorie(cat) {
+  const c = (cat||'').toLowerCase();
+  if (c.includes('expo')) return `<svg viewBox="0 0 24 24" fill="none" stroke="#0081b2" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9l4-4 4 4 4-6 4 6"/></svg>`;
+  if (c.includes('conf')) return `<svg viewBox="0 0 24 24" fill="none" stroke="#0081b2" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
+  if (c.includes('atelier')) return `<svg viewBox="0 0 24 24" fill="none" stroke="#0081b2" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>`;
+  if (c.includes('conte') || c.includes('lecture')) return `<svg viewBox="0 0 24 24" fill="none" stroke="#0081b2" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`;
+  if (c.includes('théâtre') || c.includes('concert')) return `<svg viewBox="0 0 24 24" fill="none" stroke="#0081b2" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="#0081b2" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
+}
+
+// ══════════════════════════════════════════
+//  CONSTRUCTION DES SLIDES
+// ══════════════════════════════════════════
+let SLIDES = [];
+let curSlide = 0;
+let slideTimer = null;
+
+function buildSlides(events) {
+  const zone = document.getElementById('slide-zone');
+  zone.innerHTML = '';
+  SLIDES = [];
+
+  // — Slide AGENDA (3 premiers événements)
+  const upcoming = events.slice(0, 3);
+  if (upcoming.length > 0) {
+    const s = document.createElement('div');
+    s.className = 'slide';
+    s.dataset.dur = CFG.durations.agenda;
+    s.innerHTML = `
+      <div class="slide-tag">Agenda culturel</div>
+      <div class="slide-title">Prochains événements</div>
+      ${upcoming.map(ev => `
+        <div class="event-card">
+          <div class="event-thumb-placeholder">${iconForCategorie(ev.categorie)}</div>
+          <div class="event-body">
+            <div class="event-date">${ev.dateFormatted || '—'}</div>
+            <div class="event-name" title="${ev.title}">${ev.title}</div>
+            <div class="event-meta">
+              ${ev.categorie ? `<span class="event-chip" style="background:${categorieColor(ev.categorie)};color:${categorieTextColor(ev.categorie)}">${ev.categorie}</span>` : ''}
+              <span class="event-chip gray">${publicLabel(ev.type_public, ev.sousType)}</span>
+              ${ev.library ? `<span class="event-chip gray">${ev.library.replace('Médiathèque ','Méd. ').replace('Bibliothèque ','Bib. ')}</span>` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('')}
+    `;
+    zone.appendChild(s);
+    SLIDES.push(s);
+  }
+
+  // — Slide EXPOSITIONS EN COURS
+  const expos = events.filter(e => (e.categorie||'').toLowerCase().includes('expo')).slice(0, 2);
+  if (expos.length > 0) {
+    const s = document.createElement('div');
+    s.className = 'slide';
+    s.dataset.dur = CFG.durations.agenda;
+    s.innerHTML = `
+      <div class="slide-tag">Expositions</div>
+      <div class="slide-title">À découvrir</div>
+      ${expos.map(ev => `
+        <div class="event-card" style="border-left-color:#9b59b6; margin-bottom:12px;">
+          <div class="event-thumb-placeholder" style="background:linear-gradient(135deg,#f0e5ff 0%,#d4b8f0 100%);">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#6030a0" stroke-width="2" width="20" height="20"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9l4-4 4 4 4-6 4 6"/></svg>
+          </div>
+          <div class="event-body">
+            <div class="event-date" style="color:#6030a0;">${ev.dateFormatted || '—'}</div>
+            <div class="event-name" title="${ev.title}">${ev.title}</div>
+            <div class="event-meta">
+              ${ev.library ? `<span class="event-chip gray">${ev.library}</span>` : ''}
+              ${ev.espace ? `<span class="event-chip gray">${ev.espace}</span>` : ''}
+            </div>
+            ${ev.shortDesc ? `<div style="font-size:11px;color:#555;margin-top:5px;line-height:1.4;">${ev.shortDesc.substring(0,90)}${ev.shortDesc.length>90?'…':''}</div>` : ''}
+          </div>
+        </div>
+      `).join('')}
+    `;
+    zone.appendChild(s);
+    SLIDES.push(s);
+  }
+
+  // — Slide HORAIRES
+  const sHoraires = document.createElement('div');
+  sHoraires.className = 'slide';
+  sHoraires.dataset.dur = CFG.durations.horaires;
+  const todayDow = new Date().getDay();
+  sHoraires.innerHTML = `
+    <div class="slide-tag">Pratique</div>
+    <div class="slide-title">Horaires de la semaine</div>
+    <div class="horaire-wrap">
+      ${HORAIRES.map(h => {
+        const isToday = h.day === todayDow;
+        return `<div class="horaire-row${isToday?' today-row':''}">
+          <span class="h-day">${h.label}</span>
+          ${isToday
+            ? `<span class="today-badge">${h.open ? h.h : 'Fermé'}</span>`
+            : h.open
+              ? `<span class="h-time">${h.h}</span>`
+              : `<span class="h-closed">Fermé</span>`
+          }
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+  zone.appendChild(sHoraires);
+  SLIDES.push(sHoraires);
+
+  // — Slide FERMETURE EXCEPTIONNELLE (conditionnelle)
+  if (CFG.fermetureActive && CFG.fermetureText) {
+    const sF = document.createElement('div');
+    sF.className = 'slide';
+    sF.dataset.dur = CFG.durations.fermeture;
+    sF.innerHTML = `
+      <div class="slide-tag red">Fermeture exceptionnelle</div>
+      <div class="slide-title red">Information importante</div>
+      <div class="alert-box">
+        <div class="alert-label">⚠ Fermeture exceptionnelle</div>
+        <div class="alert-body">${CFG.fermetureText.replace(/\n/g,'<br>')}</div>
+      </div>
+      <div class="alert-note">
+        Les retours de documents restent possibles via la <strong>borne extérieure</strong>, disponible 24h/24.
+      </div>
+    `;
+    zone.appendChild(sF);
+    SLIDES.push(sF);
+  }
+
+  // — Slide RÈGLES
+  const sRegles = document.createElement('div');
+  sRegles.className = 'slide';
+  sRegles.dataset.dur = CFG.durations.regles;
+  sRegles.innerHTML = `
+    <div class="slide-tag">Rappels</div>
+    <div class="slide-title">Bons usages</div>
+    <div class="rule-item">
+      <div class="rule-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0081b2" stroke-width="2">
+          <rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 7h6M9 12h6M9 17h4"/>
+        </svg>
+      </div>
+      <div class="rule-text"><strong>Prêt</strong> — 10 documents maximum · 3 semaines</div>
+    </div>
+    <div class="rule-item">
+      <div class="rule-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0081b2" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" stroke="#c72c48" stroke-width="2"/>
+          <path d="M12 1a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+        </svg>
+      </div>
+      <div class="rule-text"><strong>Silence</strong> — Conversations à voix basse svp</div>
+    </div>
+    <div class="rule-item">
+      <div class="rule-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0081b2" stroke-width="2">
+          <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.3"/>
+        </svg>
+      </div>
+      <div class="rule-text"><strong>Retour</strong> — Borne libre-service ou accueil</div>
+    </div>
+    <div class="rule-item">
+      <div class="rule-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0081b2" stroke-width="2">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+        </svg>
+      </div>
+      <div class="rule-text"><strong>Respect</strong> — Des lieux, des collections et des autres</div>
+    </div>
+  `;
+  zone.appendChild(sRegles);
+  SLIDES.push(sRegles);
+
+  // — Slide SERVICE
+  const serviceContent = {
+    autoemprunt: {
+      icon: `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 6h6M9 10h6M9 14h4"/><circle cx="16" cy="18" r="2" fill="none"/></svg>`,
+      name: 'Bornes auto-emprunt',
+      desc: 'Empruntez vos documents en toute autonomie — sans passer par l\'accueil. Rapide, disponible en libre-service.'
+    },
+    wifi: {
+      icon: `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20" stroke-width="3"/></svg>`,
+      name: 'Wi-Fi gratuit',
+      desc: 'Connectez-vous gratuitement pendant votre visite. Réseau : Mediatheque-RM · Pas de mot de passe.'
+    },
+    impression: {
+      icon: `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`,
+      name: 'Service d\'impression',
+      desc: 'Imprimez vos documents depuis les postes informatiques ou en déposant votre fichier à l\'accueil.'
+    },
+    numerique: {
+      icon: `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`,
+      name: 'Atelier numérique',
+      desc: 'Des ateliers pour apprendre à utiliser internet, les tablettes et les outils numériques. Sur inscription à l\'accueil.'
+    }
+  };
+  const sv = serviceContent[CFG.service] || serviceContent.autoemprunt;
+  const sService = document.createElement('div');
+  sService.className = 'slide';
+  sService.dataset.dur = CFG.durations.service;
+  sService.innerHTML = `
+    <div class="slide-tag">Service</div>
+    <div class="service-main">
+      <div class="service-icon-wrap">${sv.icon}</div>
+      <div class="service-name">${sv.name}</div>
+      <div class="service-desc">${sv.desc}</div>
+    </div>
+    <div class="service-sub">
+      <div class="service-sub-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0081b2" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20" stroke-width="3"/></svg>
+      </div>
+      <div class="service-sub-text">Wi-Fi gratuit · réseau <strong>Mediatheque-RM</strong> · sans mot de passe</div>
+    </div>
+  `;
+  zone.appendChild(sService);
+  SLIDES.push(sService);
+
+  // Dots
+  buildDots();
+  startRotation();
+}
+
+function buildDots() {
+  const nav = document.getElementById('dot-nav');
+  nav.innerHTML = '';
+  SLIDES.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    nav.appendChild(d);
+  });
+}
+
+function goTo(idx) {
+  SLIDES.forEach((s, i) => s.classList.toggle('active', i === idx));
+  document.querySelectorAll('#dot-nav .dot').forEach((d, i) => d.classList.toggle('active', i === idx));
+  const pb = document.getElementById('progress-bar');
+  pb.style.animation = 'none'; pb.offsetHeight;
+  const dur = parseInt(SLIDES[idx]?.dataset?.dur || 7000);
+  pb.style.animation = `progbar ${dur/1000}s linear forwards`;
+}
+
+function startRotation() {
+  if (slideTimer) clearInterval(slideTimer);
+  goTo(0); curSlide = 0;
+
+  function next() {
+    curSlide = (curSlide + 1) % SLIDES.length;
+    goTo(curSlide);
+    const dur = parseInt(SLIDES[curSlide]?.dataset?.dur || 7000);
+    slideTimer = setTimeout(next, dur);
+  }
+  const dur0 = parseInt(SLIDES[0]?.dataset?.dur || 9000);
+  slideTimer = setTimeout(next, dur0);
+}
+
+// ══════════════════════════════════════════
+//  CHARGEMENT OAI (via proxy CORS ou même domaine)
+// ══════════════════════════════════════════
+async function loadOAI() {
+  try {
+    const res = await fetch(CFG.oaiUrl);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const xml = await res.text();
+    const events = parseOAI(xml);
+    document.getElementById('loading-slide').style.display = 'none';
+    buildSlides(events);
+  } catch(e) {
+    console.warn('OAI fetch failed:', e);
+    // En cas d'erreur CORS (navigateur), utiliser les données statiques de démo
+    document.getElementById('loading-slide').innerHTML = `
+      <div style="padding:20px;text-align:center;">
+        <div style="font-size:12px;color:#888;margin-bottom:8px;">Données hors ligne — démo</div>
+        <div class="loading-dot-wrap"><div class="loading-dot"></div><div class="loading-dot"></div><div class="loading-dot"></div></div>
+      </div>`;
+    // Injecter données statiques démo depuis le XML fourni
+    buildSlides(getDemoEvents());
+  }
+}
+
+// Données de démo extraites du flux réel (fallback)
+function getDemoEvents() {
+  return [
+    { title: 'Café IA : Co-écriture avec l\'IA', dateFormatted: 'Samedi 9 mai de 15h à 16h',
+      categorie: 'Atelier numérique', type_public: 'tout_public', sousType: 'À partir de 12 ans',
+      library: 'Médiathèque Jacques-Baumel', espace: 'Atelier multimédia',
+      startDate: new Date(2026,4,9), endDate: new Date(2026,4,9), startHour: '15:00',
+      shortDesc: 'Co-écriture avec l\'IA : du poème génératif au roman interactif.' },
+    { title: 'Tour de France par Marielle Durand', dateFormatted: 'Du 5 au 31 mai 2026',
+      categorie: 'Exposition', type_public: 'tout_public', sousType: '',
+      library: 'Médiathèque Jacques-Baumel', espace: 'Forum',
+      startDate: new Date(2026,4,5), endDate: new Date(2026,4,31), startHour: '',
+      shortDesc: 'Dessins et aquarelles sillonnant la France, par Marielle Durand.' },
+    { title: 'Tartuffe — Compagnie Grains de Scène', dateFormatted: 'Vendredi 22 mai à 20h30',
+      categorie: 'Théâtre', type_public: 'tout_public', sousType: '',
+      library: 'Médiathèque Jacques-Baumel', espace: 'Auditorium',
+      startDate: new Date(2026,4,22), endDate: new Date(2026,4,22), startHour: '20:30',
+      shortDesc: 'Version de 1664 reconstruite, mise en scène par Emmanuelle Erambert-Dupuis.' },
+    { title: 'Nouvelle histoire de France — Éric Anceau', dateFormatted: 'Jeudi 28 mai — 20h30',
+      categorie: 'Conférence', type_public: 'tout_public', sousType: '',
+      library: 'Médiathèque Jacques-Baumel', espace: 'Auditorium',
+      startDate: new Date(2026,4,28), endDate: new Date(2026,4,28), startHour: '20:30',
+      shortDesc: 'Une histoire actualisée de la France par cent spécialistes.' },
+    { title: 'Concours manga — exposition des finalistes', dateFormatted: 'Du 12 au 30 mai 2026',
+      categorie: 'Exposition', type_public: 'tout_public', sousType: '',
+      library: 'Médiathèque Jacques-Baumel', espace: 'Libris Café',
+      startDate: new Date(2026,4,12), endDate: new Date(2026,4,30), startHour: '',
+      shortDesc: 'Planches des finalistes du concours de dessin Manga (association Contrastes).' },
+  ];
+}
+
+// ══════════════════════════════════════════
+//  ADMIN
+// ══════════════════════════════════════════
+function openAdmin() {
+  document.getElementById('cfg-oai-url').value = CFG.oaiUrl;
+  document.getElementById('cfg-refresh').value = CFG.refreshMin;
+  document.getElementById('cfg-fermeture-active').checked = CFG.fermetureActive;
+  document.getElementById('cfg-fermeture-text').value = CFG.fermetureText;
+  document.getElementById('cfg-service').value = CFG.service;
+  document.getElementById('cfg-dur-agenda').value = CFG.durations.agenda / 1000;
+  document.getElementById('cfg-dur-horaires').value = CFG.durations.horaires / 1000;
+  document.getElementById('cfg-dur-fermeture').value = CFG.durations.fermeture / 1000;
+  document.getElementById('cfg-dur-regles').value = CFG.durations.regles / 1000;
+  document.getElementById('cfg-dur-service').value = CFG.durations.service / 1000;
+  document.getElementById('admin-panel').classList.add('open');
+}
+
+function closeAdmin() { document.getElementById('admin-panel').classList.remove('open'); }
+
+function saveAdmin() {
+  CFG.oaiUrl            = document.getElementById('cfg-oai-url').value;
+  CFG.refreshMin        = parseInt(document.getElementById('cfg-refresh').value);
+  CFG.fermetureActive   = document.getElementById('cfg-fermeture-active').checked;
+  CFG.fermetureText     = document.getElementById('cfg-fermeture-text').value;
+  CFG.service           = document.getElementById('cfg-service').value;
+  CFG.durations.agenda    = parseInt(document.getElementById('cfg-dur-agenda').value) * 1000;
+  CFG.durations.horaires  = parseInt(document.getElementById('cfg-dur-horaires').value) * 1000;
+  CFG.durations.fermeture = parseInt(document.getElementById('cfg-dur-fermeture').value) * 1000;
+  CFG.durations.regles    = parseInt(document.getElementById('cfg-dur-regles').value) * 1000;
+  CFG.durations.service   = parseInt(document.getElementById('cfg-dur-service').value) * 1000;
+  try { localStorage.setItem('mediatheque-signage-cfg', JSON.stringify(CFG)); } catch(e){}
+  closeAdmin();
+  loadOAI(); // Recharger avec nouvelle config
+}
+
+// Touche A pour ouvrir l'admin
+document.addEventListener('keydown', e => { if (e.key === 'a' || e.key === 'A') openAdmin(); });
+
+// ══════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════
+updateClock();
+setInterval(updateClock, 30000);
+loadOAI();
+
+// Rechargement périodique du flux
+setInterval(() => { if (CFG.refreshMin > 0) loadOAI(); }, CFG.refreshMin * 60 * 1000);
+</script>
+</body>
+</html>
